@@ -1,5 +1,5 @@
 # Lestrade's Prices Helper Script
-Enhances Lestrade's by fetching grey market value data from GG.Deals and other sources.
+Enhances Lestrade's by helping fix grey market value data from GG.Deals, as their API is wholly inefficient.
 
 ## Requirements:
 You need to have TamperMonkey or GreaseMonkey installed on your browser before you can install this script.
