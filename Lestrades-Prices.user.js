@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name			Lestrade's Prices
 // @namespace		https://lestrades.com
-// @version			1.11
+// @version			1.12
 // @description 	Integrates GG.Deals prices on Lestrades.com with caching, rate limiting and one-click price lookups.
 // @match			https://lestrades.com/*
 // @match			https://gg.deals/*
@@ -535,9 +535,9 @@
 			if (jobs.size > 200) jobs.delete(jobs.keys().next().value);
 			reply(req, { ack: true });
 
+			const fetchStart = Date.now();
 			let response;
 			try {
-				const fetchStart = Date.now();
 				const fetchResponse = await pageFetch(req.url, { credentials: 'include' });
 				const text = String(await fetchResponse.text());
 				const status = fetchResponse.status || 0;
@@ -568,7 +568,7 @@
 				return content.fetch(url, init);
 		} catch (error) {}
 		try {
-			const pageWindow = window.unsafeWindow || unsafeWindow || window.wrappedJSObject || window;
+			const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window.wrappedJSObject || window;
 			if (pageWindow && pageWindow !== window && typeof cloneInto === 'function')
 				return pageWindow.fetch(url, cloneInto(init, pageWindow));
 		} catch (error) {}
@@ -579,8 +579,8 @@
 	// URL helper
 	// -------------------------------------------------------------------------
 	function gg_URL(appId) {
-		const url = appId.split('|')[0];
-		if (url.match(/^(app|sub)\/\d+$/g)) return `https://gg.deals/us/steam/${url}/`;
+		const url = (appId + '').split('|')[0];
+		if (url.match(/^(app|sub)\/\d+$/)) return `https://gg.deals/us/steam/${url}/`;
 		return `https://gg.deals/us/${url}/`;
 	}
 
@@ -595,7 +595,7 @@
 		const now = Date.now();
 		let changed = false;
 		for (const [key, data] of Object.entries(cachedPrices)) {
-			if ((now - data.timestamp) > MONTH_MS) {
+			if (!data || !data.timestamp || (now - data.timestamp) > MONTH_MS) {
 				delete cachedPrices[key];
 				changed = true;
 			}
@@ -609,10 +609,8 @@
 		const ageInHours = ageInDays * 24;
 		const ageInMinutes = ageInHours * 60;
 
-		if (ageInHours < 1)
-			return `${ageInMinutes.toFixed(2)} minutes`;
-		else if (ageInHours < 24)
-			return `${ageInHours.toFixed(2)} hours`;
+		if (ageInHours < 1) return `${ageInMinutes.toFixed(2)} minutes`;
+		if (ageInHours < 24) return `${ageInHours.toFixed(2)} hours`;
 		return `${ageInDays.toFixed(2)} days`;
 	}
 })();
