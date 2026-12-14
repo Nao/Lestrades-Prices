@@ -426,9 +426,9 @@
 		let p1 = doc.querySelectorAll(`#official-stores .similar-deals-container:has(svg.svg-drm-${drm}) :is(.price-inner, .price-text, .price)`);
 		let p2 = doc.querySelectorAll(`#keyshops .similar-deals-container:has(svg.svg-drm-${drm}) :is(.price-inner, .price-text, .price)`);
 		try {
-			if (!p1.length && doc.querySelector('#official-stores') && (purl = doc.querySelector('#official-stores button.btn-show-more')?.getAttribute('data-url')))
+			if (csrf && !p1.length && doc.querySelector('#official-stores') && (purl = doc.querySelector('#official-stores button.btn-show-more')?.getAttribute('data-url')))
 				p1 = await getPricesFromChunk(purl, drm, csrf, referer);
-			if (!p2.length && doc.querySelector('#keyshops') && (purl = doc.querySelector('#keyshops button.btn-show-more')?.getAttribute('data-url')))
+			if (csrf && !p2.length && doc.querySelector('#keyshops') && (purl = doc.querySelector('#keyshops button.btn-show-more')?.getAttribute('data-url')))
 				p2 = await getPricesFromChunk(purl, drm, csrf, referer);
 		}
 		catch (e) {
@@ -457,7 +457,7 @@
 				else {
 					const parser = new DOMParser();
 					const doc = parser.parseFromString(response.responseText, 'text/html');
-					price = await getPricesFromDOM(doc, appId.split('|')[1] || 'steam', response.responseText, gg_URL(appId));
+					price = await getPricesFromDOM(doc, appId.split('|')[1] || 'steam', response.responseText, response.finalUrl || gg_URL(appId));
 					let nameElem = doc.querySelector('a[itemprop="item"].active span[itemprop="name"]');
 					gameTitle = nameElem ? nameElem.textContent.trim() : gameName;
 				}
