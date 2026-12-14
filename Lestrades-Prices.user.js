@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name			Lestrade's Prices (Mobile version)
+// @name			Lestrade's Prices
 // @namespace		https://lestrades.com
 // @version			1.15
 // @description 	Integrates GG.Deals prices on Lestrades.com with caching, rate limiting and one-click price lookups.
