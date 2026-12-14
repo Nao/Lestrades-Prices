@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name			Lestrade's Prices (Mobile version)
 // @namespace		https://lestrades.com
-// @version			1.11
+// @version			1.15
 // @description 	Integrates GG.Deals prices on Lestrades.com with caching, rate limiting and one-click price lookups.
 // @match			https://lestrades.com/*
 // @connect			gg.deals
@@ -13,12 +13,11 @@
 // @run-at			document-end
 // @homepageURL		https://github.com/Nao/Lestrades-Prices/
 // @supportURL		https://lestrades.com/general/358/script-help-retrieve-gg-deals-prices/
-// @downloadURL		https://github.com/Nao/Lestrades-Prices/raw/refs/heads/main/Lestrades-Prices-Mobile.user.js
-// @updateURL		https://github.com/Nao/Lestrades-Prices/raw/refs/heads/main/Lestrades-Prices-Mobile.user.js
+// @downloadURL		https://github.com/Nao/Lestrades-Prices/raw/refs/heads/main/Lestrades-Prices.user.js
+// @updateURL		https://github.com/Nao/Lestrades-Prices/raw/refs/heads/main/Lestrades-Prices.user.js
 // ==/UserScript==
 
-// Original author: MrAwesomeFalcon
-// Fiddled with by: Nao
+// Original authors: MrAwesomeFalcon and Nao
 
 (function() {
 	'use strict';
@@ -387,11 +386,17 @@
 	async function GM_fetch_html(request) {
 		const response = await new Promise((resolve, reject) => {
 			GM_xmlhttpRequest({
-				method: 'GET',
+				method: 'POST',
 				// anonymous: true,
-				headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+				headers: {
+					'X-Requested-With': 'XMLHttpRequest',
+					'Content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+					'X-CSRF-Token': request.csrf,
+					'Referer': request.referer,
+					'Origin': 'https://gg.deals'
+				},
 				url: request.url,
-				data: request.data,
+				data: `gg_csrf=${encodeURIComponent(request.csrf)}`,
 				onload: resolve,
 				onerror: reject,
 				cookiePartition: { topLevelSite: 'https://gg.deals' }
@@ -401,17 +406,18 @@
 		return new DOMParser().parseFromString(response.responseText || '', 'text/html');
 	}
 
-	async function getPricesFromChunk(url, drm, csrf)
+	async function getPricesFromChunk(url, drm, csrf, referer)
 	{
 		const doc = await GM_fetch_html({
 			url: `https://gg.deals${url}`,
-			data: `gg_csrf=${csrf}`
+			csrf: csrf,
+			referer: referer
 		});
 		return doc.querySelectorAll(`.similar-deals-container:has(svg.svg-drm-${drm}) :is(.price-inner, .price-text, .price)`);
 	}
 
 	// Get currency + lowest price among all official & keyshop entries with a Steam DRM.
-	async function getPricesFromDOM(doc, drm, txt)
+	async function getPricesFromDOM(doc, drm, txt, referer)
 	{
 		drm = drm || 'steam';
 		const currency = txt.match('"priceCurrency":"([^"]+)"');
@@ -421,12 +427,12 @@
 		let p2 = doc.querySelectorAll(`#keyshops .similar-deals-container:has(svg.svg-drm-${drm}) :is(.price-inner, .price-text, .price)`);
 		try {
 			if (!p1.length && doc.querySelector('#official-stores') && (purl = doc.querySelector('#official-stores button.btn-show-more')?.getAttribute('data-url')))
-				p1 = await getPricesFromChunk(purl, drm, csrf);
+				p1 = await getPricesFromChunk(purl, drm, csrf, referer);
 			if (!p2.length && doc.querySelector('#keyshops') && (purl = doc.querySelector('#keyshops button.btn-show-more')?.getAttribute('data-url')))
-				p2 = await getPricesFromChunk(purl, drm, csrf);
+				p2 = await getPricesFromChunk(purl, drm, csrf, referer);
 		}
 		catch (e) {
-			console.log(e.error, purl);
+			console.error(e, purl);
 		}
 		// GG prices always have 2 decimal digits, so just remove all non-digit chars, giving us a price in cents, and keep the smallest result!
 		const price = Math.min(...Array.from(Array.from(p1).concat(Array.from(p2))).map(el => el.textContent.replace(/[^\d]/g, '')));
@@ -451,7 +457,7 @@
 				else {
 					const parser = new DOMParser();
 					const doc = parser.parseFromString(response.responseText, 'text/html');
-					price = await getPricesFromDOM(doc, appId.split('|')[1] || 'steam', response.responseText);
+					price = await getPricesFromDOM(doc, appId.split('|')[1] || 'steam', response.responseText, gg_URL(appId));
 					let nameElem = doc.querySelector('a[itemprop="item"].active span[itemprop="name"]');
 					gameTitle = nameElem ? nameElem.textContent.trim() : gameName;
 				}
