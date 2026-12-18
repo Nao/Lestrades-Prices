@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name			Lestrade's Prices
 // @namespace		https://lestrades.com
-// @version			1.2
+// @version			1.20
 // @description 	Integrates GG.Deals prices on Lestrades.com with caching, rate limiting and one-click price lookups. Also helps with Steam library/wishlist data retrieval!
 // @match			https://lestrades.com/*
 // @connect			gg.deals
