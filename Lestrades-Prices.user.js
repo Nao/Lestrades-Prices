@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name			Lestrade's Prices
 // @namespace		https://lestrades.com
-// @version			1.15
-// @description 	Integrates GG.Deals prices on Lestrades.com with caching, rate limiting and one-click price lookups.
+// @version			1.2
+// @description 	Integrates GG.Deals prices on Lestrades.com with caching, rate limiting and one-click price lookups. Also helps with Steam library/wishlist data retrieval!
 // @match			https://lestrades.com/*
 // @connect			gg.deals
+// @connect			store.steampowered.com
 // @grant			GM_xmlhttpRequest
 // @grant			GM_setValue
 // @grant			GM_getValue
@@ -97,6 +98,25 @@
 	// 1) Scanning for app IDs across Lestrade's
 	// -------------------------------------------------------------------------
 	function scanLestrades() {
+		if (document.URL.match(/\/(library|wishlist|blacklist)\b/g))
+		{
+			const syncButton = document.getElementById('steamsync');
+			const syncScript = document.createElement('button');
+			syncButton.after(syncScript);
+			syncScript.textContent = 'Sync with script';
+			syncScript.addEventListener('click', (e) => {
+				GM_xmlhttpRequest({
+					method: 'GET',
+					url: 'https://store.steampowered.com/dynamicstore/userdata/',
+					onload: (response) => {
+						const bulks = document.querySelector('textarea[name=bulks]');
+						bulks.value = response.responseText;
+						bulks.nextElementSibling.click();
+					}
+				});
+			});
+		}
+
 		if ((document.URL.match(/\/(matches|library|blacklist)\b/g)) && !document.URL.match(/[?&;]gg/g)) return;
 		const gameLinks = document.querySelectorAll('a[data-appid], a[data-subid], a[data-ggu]');
 		if (gameLinks.length > 200 && !document.URL.match(/[?&;]gg/g)) return;
@@ -426,9 +446,9 @@
 		let p1 = doc.querySelectorAll(`#official-stores .similar-deals-container:has(svg.svg-drm-${drm}) :is(.price-inner, .price-text, .price)`);
 		let p2 = doc.querySelectorAll(`#keyshops .similar-deals-container:has(svg.svg-drm-${drm}) :is(.price-inner, .price-text, .price)`);
 		try {
-			if (csrf && !p1.length && doc.querySelector('#official-stores') && (purl = doc.querySelector('#official-stores button.btn-show-more')?.getAttribute('data-url')))
+			if (!p1.length && doc.querySelector('#official-stores') && (purl = doc.querySelector('#official-stores button.btn-show-more')?.getAttribute('data-url')))
 				p1 = await getPricesFromChunk(purl, drm, csrf, referer);
-			if (csrf && !p2.length && doc.querySelector('#keyshops') && (purl = doc.querySelector('#keyshops button.btn-show-more')?.getAttribute('data-url')))
+			if (!p2.length && doc.querySelector('#keyshops') && (purl = doc.querySelector('#keyshops button.btn-show-more')?.getAttribute('data-url')))
 				p2 = await getPricesFromChunk(purl, drm, csrf, referer);
 		}
 		catch (e) {
