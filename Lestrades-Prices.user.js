@@ -608,36 +608,6 @@
 		});
 	}
 
-	async function fetchItemPrice(appId, btnId, gameName) {
-		const my_short_url = (r) => (r.finalUrl || '').replace(/.*gg\.deals\/(us\/|steam\/)*/g, '').replace(/\/$/, '');
-
-		queueGMRequest({
-			method: 'GET',
-			url: gg_URL(appId),
-			onload: async (response) => {
-				if (response.status === 403) {
-					fetchViaBackgroundTab(appId, btnId, gameName);
-					return;
-				}
-
-				let price, gameTitle;
-				if (response.status >= 400) price = response.status;
-				else {
-					const parser = new DOMParser();
-					const doc = parser.parseFromString(response.responseText, 'text/html');
-					price = await getPricesFromDOM(doc, appId.split('|')[1] || 'steam', response.responseText, response.finalUrl || gg_URL(appId));
-					let nameElem = doc.querySelector('a[itemprop="item"].active span[itemprop="name"]');
-					gameTitle = nameElem ? nameElem.textContent.trim() : gameName;
-				}
-
-				storeInCache(appId, price, gameTitle, btnId, my_short_url(response));
-			},
-			onerror: (response) => storeInCache(appId, PRICE_ERROR, gameName, btnId, my_short_url(response)),
-			ontimeout: (response) => storeInCache(appId, PRICE_TIMEOUT, gameName, btnId, my_short_url(response)),
-			cookiePartition: { topLevelSite: 'https://gg.deals' }
-		});
-	}
-
 	// -------------------------------------------------------------------------
 	// URL helper
 	// -------------------------------------------------------------------------
