@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name			Lestrade's Prices
 // @namespace		https://lestrades.com
-// @version			1.21
+// @version			1.24
 // @description 	Integrates GG.Deals prices on Lestrades.com with caching, rate limiting and one-click price lookups. Also helps with Steam library/wishlist data retrieval!
 // @match			https://lestrades.com/*
 // @match			https://gg.deals/*
@@ -129,15 +129,22 @@
 		maybeAutoLoadFresh();
 	}
 
+	let useTabFallback = false;
+
 	function execRequest() {
-		if (requestQueue.length) GM_xmlhttpRequest(requestQueue.shift());
+		if (requestQueue.length) {
+			const job = requestQueue.shift();
+			if (typeof job === 'function')
+				job();
+			else
+				GM_xmlhttpRequest(job);
+		}
 		setTimeout(execRequest, REQUEST_INTERVAL_MS + Math.floor(Math.random() * 300));
 	}
 
 	function queueGMRequest(req) { requestQueue.push(req); }
 
-	function link_me(btnId, link, text)
-	{
+	function link_me(btnId, link, text) {
 		const btn = document.getElementById(btnId + '_after');
 		if (btn) btn.innerHTML = ' (<a href="' + link + '" target="_blank" style="text-decoration:none;">' + ((text + '').indexOf('|') >= 0 ? (text.split('|')[0] + ' ' + text.split('|')[1] / 100) : text) + '</a>)';
 	}
@@ -488,8 +495,7 @@
 		return new DOMParser().parseFromString(response.responseText || '', 'text/html');
 	}
 
-	async function getPricesFromChunk(url, drm, csrf, referer, native_fetch = false)
-	{
+	async function getPricesFromChunk(url, drm, csrf, referer, native_fetch = false) {
 		const doc = await GM_fetch_html({
 			url: `https://gg.deals${url}`,
 			csrf: csrf,
@@ -499,8 +505,7 @@
 	}
 
 	// Get currency + lowest price among all official & keyshop entries with a Steam DRM.
-	async function getPricesFromDOM(doc, drm, txt, referer, native_fetch = false)
-	{
+	async function getPricesFromDOM(doc, drm, txt, referer, native_fetch = false) {
 		drm = drm || 'steam';
 		const currency = txt.match('"priceCurrency":"([^"]+)"');
 		if (!currency) return PRICE_NOLD; // Likely no prices available!
@@ -567,8 +572,43 @@
 	// -----------
 	// Fetch logic
 	// -----------
-	async function fetchItemPrice(appId, btnId, gameName)
-	{
+	async function fetchItemPrice(appId, btnId, gameName) {
+		const my_short_url = (r) => (r.finalUrl || '').replace(/.*gg\.deals\/(us\/|steam\/)*/g, '').replace(/\/$/, '');
+
+		if (useTabFallback) {
+			queueGMRequest(() => fetchViaBackgroundTab(appId, btnId, gameName));
+			return;
+		}
+
+		queueGMRequest({
+			method: 'GET',
+			url: gg_URL(appId),
+			onload: async (response) => {
+				if (response.status === 403) {
+					useTabFallback = true;
+					fetchViaBackgroundTab(appId, btnId, gameName);
+					return;
+				}
+
+				let price, gameTitle;
+				if (response.status >= 400) price = response.status;
+				else {
+					const parser = new DOMParser();
+					const doc = parser.parseFromString(response.responseText, 'text/html');
+					price = await getPricesFromDOM(doc, appId.split('|')[1] || 'steam', response.responseText, response.finalUrl || gg_URL(appId));
+					let nameElem = doc.querySelector('a[itemprop="item"].active span[itemprop="name"]');
+					gameTitle = nameElem ? nameElem.textContent.trim() : gameName;
+				}
+
+				storeInCache(appId, price, gameTitle, btnId, my_short_url(response));
+			},
+			onerror: (response) => storeInCache(appId, PRICE_ERROR, gameName, btnId, my_short_url(response)),
+			ontimeout: (response) => storeInCache(appId, PRICE_TIMEOUT, gameName, btnId, my_short_url(response)),
+			cookiePartition: { topLevelSite: 'https://gg.deals' }
+		});
+	}
+
+	async function fetchItemPrice(appId, btnId, gameName) {
 		const my_short_url = (r) => (r.finalUrl || '').replace(/.*gg\.deals\/(us\/|steam\/)*/g, '').replace(/\/$/, '');
 
 		queueGMRequest({
@@ -614,8 +654,7 @@
 		return (Date.now() - timestamp) < CACHE_DURATION;
 	}
 
-	function pruneOldEntries()
-	{
+	function pruneOldEntries() {
 		const now = Date.now();
 		let changed = false;
 		for (const [key, data] of Object.entries(cachedPrices)) {
@@ -629,8 +668,7 @@
 		}
 	}
 
-	function formatAge(ms)
-	{
+	function formatAge(ms) {
 		const ageInDays = ms / (1000*60*60*24);
 		const ageInHours = ageInDays * 24;
 		const ageInMinutes = ageInHours * 60;
