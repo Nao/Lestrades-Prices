@@ -6,7 +6,7 @@
 // @match			https://lestrades.com/*
 // @match			https://gg.deals/*
 // @connect			gg.deals
-// @connect			https://steampowered.com
+// @connect			store.steampowered.com
 // @grant			GM_xmlhttpRequest
 // @grant			GM_setValue
 // @grant			GM_getValue
@@ -53,8 +53,9 @@
 			const runTabExtraction = async () => {
 				// If Cloudflare's challenge is still running, do NOT report 403 yet!
 				// Wait silently—Cloudflare will reload the page with the same #hash once solved.
-				if (document.title.includes('Just a moment') || document.querySelector('#challenge-running, #challenge-form'))
+				if (document.title.includes('Just a moment') || document.querySelector('#challenge-running, #challenge-form')) {
 					return;
+				}
 
 				try {
 					const html = document.documentElement.outerHTML;
@@ -141,9 +142,9 @@
 		if (btn) btn.innerHTML = ' (<a href="' + link + '" target="_blank" style="text-decoration:none;">' + ((text + '').indexOf('|') >= 0 ? (text.split('|')[0] + ' ' + text.split('|')[1] / 100) : text) + '</a>)';
 	}
 
-	// -------------------------------------------------------------------------
+	// -----------------------------------------
 	// 1) Scanning for app IDs across Lestrade's
-	// -------------------------------------------------------------------------
+	// -----------------------------------------
 	function scanLestrades() {
 		if (document.URL.match(/\/(library|wishlist|blacklist)\b/g))
 		{
@@ -217,9 +218,9 @@
 		}
 	}
 
-	// -------------------------------------------------------------------------
+	// ------------------
 	// 2) Auto-load logic
-	// -------------------------------------------------------------------------
+	// ------------------
 	function maybeAutoLoadFresh() {
 		// Autoload fresh items
 		if (AUTO_CHECK_COUNT > 0 && freshApps.length > 0) {
@@ -233,9 +234,9 @@
 		}
 	}
 
-	// -------------------------------------------------------------------------
+	// -----------------------------------------------
 	// Menu commands: cache view, soft/hard load, etc.
-	// -------------------------------------------------------------------------
+	// -----------------------------------------------
 	function viewCachedPrices() {
 		const now = Date.now();
 		const allEntries = Object.entries(cachedPrices).map(([key, data]) => {
@@ -427,9 +428,9 @@
 		});
 	}
 
-	// -------------------------------------------------------------------------
+	// ----------------
 	// Storing in cache
-	// -------------------------------------------------------------------------
+	// ----------------
 	function storeInCache(appId, priceInfo, gameTitle, btnId, gameURL) {
 		cachedPrices[appId] = {
 			price: priceInfo,
@@ -450,8 +451,8 @@
 		if (btnId) link_me(btnId, gg_URL(appId), priceInfo);
 	}
 
-	async function GM_fetch_html(request, useNativeFetch = false) {
-		if (useNativeFetch) {
+	async function GM_fetch_html(request, native_fetch = false) {
+		if (native_fetch) {
 			const res = await fetch(request.url, {
 				method: 'POST',
 				headers: {
@@ -487,18 +488,18 @@
 		return new DOMParser().parseFromString(response.responseText || '', 'text/html');
 	}
 
-	async function getPricesFromChunk(url, drm, csrf, referer, useNativeFetch = false)
+	async function getPricesFromChunk(url, drm, csrf, referer, native_fetch = false)
 	{
 		const doc = await GM_fetch_html({
 			url: `https://gg.deals${url}`,
 			csrf: csrf,
 			referer: referer
-		}, useNativeFetch);
+		}, native_fetch);
 		return doc.querySelectorAll(`.similar-deals-container:has(svg.svg-drm-${drm}) :is(.price-inner, .price-text, .price)`);
 	}
 
 	// Get currency + lowest price among all official & keyshop entries with a Steam DRM.
-	async function getPricesFromDOM(doc, drm, txt, referer, useNativeFetch = false)
+	async function getPricesFromDOM(doc, drm, txt, referer, native_fetch = false)
 	{
 		drm = drm || 'steam';
 		const currency = txt.match('"priceCurrency":"([^"]+)"');
@@ -508,9 +509,9 @@
 		let p2 = doc.querySelectorAll(`#keyshops .similar-deals-container:has(svg.svg-drm-${drm}) :is(.price-inner, .price-text, .price)`);
 		try {
 			if (csrf && !p1.length && doc.querySelector('#official-stores') && (purl = doc.querySelector('#official-stores button.btn-show-more')?.getAttribute('data-url')))
-				p1 = await getPricesFromChunk(purl, drm, csrf, referer, useNativeFetch);
+				p1 = await getPricesFromChunk(purl, drm, csrf, referer, native_fetch);
 			if (csrf && !p2.length && doc.querySelector('#keyshops') && (purl = doc.querySelector('#keyshops button.btn-show-more')?.getAttribute('data-url')))
-				p2 = await getPricesFromChunk(purl, drm, csrf, referer, useNativeFetch);
+				p2 = await getPricesFromChunk(purl, drm, csrf, referer, native_fetch);
 		}
 		catch (e) {
 			console.error(e, purl);
@@ -521,12 +522,9 @@
 		return PRICE_EMPTY;
 	}
 
-	// -------------------------------------------------------------------------
-	// Fetch logic (always fresh on manual click)
-	// -------------------------------------------------------------------------
-	// -------------------------------------------------------------------------
+	// ------------------------------
 	// Background Tab Fallback Helper
-	// -------------------------------------------------------------------------
+	// ------------------------------
 	function fetchViaBackgroundTab(appId, btnId, gameName) {
 		const drm = appId.split('|')[1] || 'steam';
 		const reqKey = `gg_tab_req_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -566,9 +564,9 @@
 		tab = GM_openInTab(targetUrl, { active: false, insert: true, setParent: true });
 	}
 
-	// -------------------------------------------------------------------------
-	// Fetch logic (always fresh on manual click)
-	// -------------------------------------------------------------------------
+	// -----------
+	// Fetch logic
+	// -----------
 	async function fetchItemPrice(appId, btnId, gameName)
 	{
 		const my_short_url = (r) => (r.finalUrl || '').replace(/.*gg\.deals\/(us\/|steam\/)*/g, '').replace(/\/$/, '');
